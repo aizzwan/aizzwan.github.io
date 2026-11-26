@@ -38,6 +38,42 @@ access, and the checker stays independent because it can't edit.
 > Task briefs and outputs stay on the machine running Claude Code. For real work with
 > names, travel plans or internal documents, copy this kit into a **private** repository.
 
+## Updates on your phone (Telegram)
+
+Two layers. Set up the first; add the second when you want to give instructions from your phone.
+
+**1. Automatic notifications (one-way, 10 minutes).** Already wired in `.claude/settings.json`.
+Claude Code runs `agent-team/notify/notify_telegram.py` when the Lead needs you, when a
+teammate finishes, and when the Lead finishes its turn. These fire every time, whether or
+not the Lead remembers to report.
+
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token.
+2. Send any message to your new bot.
+3. Create `~/.claude/agent-notify.env` (on your computer, **not** in this repository) with
+   `TELEGRAM_BOT_TOKEN=<your token>`.
+4. Run `python3 agent-team/notify/notify_telegram.py --setup`, copy the
+   `TELEGRAM_CHAT_ID=...` line it prints into the same file.
+5. Run `python3 agent-team/notify/notify_telegram.py --test`. You should get a message.
+
+Add `AGENT_NOTIFY_INCLUDE_TEXT=0` to that file to receive event names only, with no content.
+
+**2. Two-way chat (Claude Code Channels, research preview).** Message the Lead from Telegram
+and get replies. It needs [Bun](https://bun.sh) installed and a running session.
+
+1. At the `claude` prompt: `/plugin install telegram@claude-plugins-official`
+2. `/telegram:configure <your token>` (you can reuse the same bot)
+3. Restart with: `claude --channels plugin:telegram@claude-plugins-official`
+4. Message the bot; it replies with a code. Run `/telegram:access pair <code>`
+5. Lock it to you: `/telegram:access policy allowlist`
+
+The bot only answers while that session is running on your computer. If the computer sleeps,
+the bot goes quiet. On a Team or Enterprise plan, an admin must turn on Channels first.
+
+**Why not WhatsApp?** There is no official Claude Code channel for WhatsApp. The official
+WhatsApp Business API needs a Meta business account, a separate phone number, approved
+message templates and per-message fees, and you would build the bridge yourself. Unofficial
+WhatsApp libraries break WhatsApp's terms and can get your number banned.
+
 ## Improving the team over time
 
 - Change one or two rules at a time, so you can tell what helped.

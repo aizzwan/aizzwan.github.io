@@ -8,6 +8,7 @@ After 5–10 tasks you will see which rules matter, and which agent needs the mo
 | 2026-11-26 | all | First version written | Version 1 of LEAD.md, researcher.md, builder.md, checker.md |
 | 2026-11-26 | researcher | Youth unemployment figures ranged from 7% to 16% across sources | Always label the age range and survey month |
 | 2026-11-26 | checker | — | Statistics without an age range are a FAIL |
+| 2026-11-26 | lead | Added Telegram as a way to talk to the team | LEAD.md v2: Telegram reply rules, approval scope, no sensitive data in chat |
 
 ## How to add a lesson (paste into Claude Code after a task)
 
