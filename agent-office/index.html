@@ -103,6 +103,12 @@ button.primary{background:var(--lamp);color:#251a08;border-color:var(--lamp)}
 .ask .who{font-weight:600}
 .ask p{margin:6px 0 10px}
 .ask .btns{display:flex;gap:8px}
+.eyebrow.live-on{color:#7fd49a}.eyebrow.live-on::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#3fd17a;margin-right:7px;vertical-align:1px;box-shadow:0 0 8px #3fd17a;animation:livepulse 1.6s infinite}
+.eyebrow.live-off{color:#ff9b8a}
+@keyframes livepulse{50%{opacity:.35}}
+.is-live #demo,.is-live label[for=demo],.is-live #restart,.is-live .seg{display:none}
+#liveBtn[aria-pressed=true]{border-color:#3fd17a;color:#7fd49a}
+
 .ask small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
 .log{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;display:grid;gap:6px;font:12px/1.4 var(--f-mono)}
 .log li{display:grid;grid-template-columns:38px 64px minmax(0,1fr);gap:8px;align-items:baseline}
@@ -159,7 +165,7 @@ pre{margin:12px 0 0;background:#110f17;border:1px solid var(--line);border-radiu
 <div class="wrap">
   <div class="head">
     <div>
-      <p class="eyebrow">Demo · scripted replay, no live agent connected</p>
+      <p class="eyebrow" id="mode">Demo · scripted replay, no live agent connected</p>
       <h1>Agent Racing HQ</h1>
       <p class="lede">Four AI agents share one task in a 3D F1 team garage, with the show car turning in the middle. Each walks to the tool it is using, laps the car while it waits on a teammate, and stops at race control when it needs your go-ahead. When the task is done, the crew runs a pit stop.</p>
     </div>
@@ -171,6 +177,7 @@ pre{margin:12px 0 0;background:#110f17;border:1px solid var(--line);border-radiu
       </select>
       <button id="play" class="primary" type="button">Pause</button>
       <button id="restart" type="button">Restart</button>
+      <button id="liveBtn" type="button" aria-pressed="false" title="Drive the team from Claude Code running on this computer">● Live</button>
       <div class="seg" role="group" aria-label="Speed">
         <button type="button" data-speed="1" aria-pressed="true">1×</button>
         <button type="button" data-speed="2" aria-pressed="false">2×</button>
@@ -213,7 +220,7 @@ pre{margin:12px 0 0;background:#110f17;border:1px solid var(--line);border-radiu
         <table class="laps"><thead><tr><th>Agent</th><th>Total</th><th>Think</th><th>Tools</th><th>Wait</th></tr></thead><tbody id="laps"></tbody></table>
         <p class="verdict" id="verdict">Timing starts with the task.</p>
         <div class="legend"><span><i class="sw-k k-think"></i>Thinking</span><span><i class="sw-k k-tool"></i>Tools</span><span><i class="sw-k k-talk"></i>Talking</span><span><i class="sw-k k-walk"></i>Walking</span><span><i class="sw-k k-wait"></i>Waiting</span><span><i class="sw-k k-needs"></i>Waiting on you</span></div>
-        <p class="follow-note">Simulated seconds. With a live feed these come from hook timestamps, for example PreToolUse to PostToolUse.</p>
+        <p class="follow-note" id="lapnote">Simulated seconds. With a live feed these come from hook timestamps, for example PreToolUse to PostToolUse.</p>
       </div>
       <div class="box">
         <h3>Event stream</h3>
@@ -713,6 +720,7 @@ function makeBody(a){
 
 /* ================= state ================= */
 let agents=[],sig=new Set(),clock=0,playing=true,speed=1,planLines=0,pending=null,askLeft=0,finished=false,logN=0,follow=null;
+const got=s=>Array.isArray(s.for)?s.for.every(f=>sig.has(f)):sig.has(s.for);
 const labelOf=at=>at==='desk'?'desk':ST[at].label.toLowerCase();
 function spot(a,at){return at==='desk'?{x:DESKX[a.idx],z:HOMEZ}:{x:ST[at].x+(at==='you'?0:OFF[a.idx]),z:ST[at].z};}
 function near(a,at){const p=spot(a,at);return Math.hypot(p.x-a.x,p.z-a.z)<0.05;}
@@ -730,7 +738,9 @@ function log(who,src,name,text){
 const labels=[];
 function addLabel(text,pos,cls){const el=document.createElement('div');el.className='lbl'+(cls?' '+cls:'');el.textContent=text;overlay.appendChild(el);labels.push({el,pos});}
 function build(key){
-  const d=DEMOS[key];
+  const d=key==='live'?{task:'Waiting for your next prompt in Claude Code…',q:{lead:[],res:[],bld:[],chk:[]}}:DEMOS[key];
+  if(key==='live'){liveMap={};liveDesc={};liveSid=null;liveBuf=[];liveStop=false;liveTools=0;turnAt=0;}
+  document.getElementById('lapnote').textContent=key==='live'?'Real seconds, timed from Claude Code hook events (PreToolUse to PostToolUse).':'Simulated seconds. With a live feed these come from hook timestamps, for example PreToolUse to PostToolUse.';
   document.getElementById('task').textContent=d.task;
   resetPit();
   sig=new Set();clock=0;planLines=0;drawBoard(0);pending=null;finished=false;logN=0;logEl.innerHTML='';
@@ -738,7 +748,7 @@ function build(key){
   agents.forEach(a=>{if(a.body)scene.remove(a.body.g);a.bEl.remove();});
   cardsEl.innerHTML='';
   agents=AG.map((base,idx)=>{
-    const a=Object.assign({},base,{idx,x:DESKX[idx],z:HOMEZ,yaw:0,path:[],q:d.q[base.id].map(s=>Object.assign({},s)),i:0,step:null,t:0,state:'idle',bubble:null,activity:'At desk',tools:0,answer:null,auto:false,tm:{think:0,tool:0,talk:0,walk:0,wait:0,needs:0}});
+    const a=Object.assign({},base,{idx,x:DESKX[idx],z:HOMEZ,yaw:0,path:[],q:d.q[base.id].map(s=>Object.assign({},s)),i:0,step:null,t:0,state:'idle',liveAsk:null,idle:0,bubble:null,activity:'At desk',tools:0,answer:null,auto:false,tm:{think:0,tool:0,talk:0,walk:0,wait:0,needs:0}});
     if(renderer)a.body=makeBody(a);
     a.bEl=document.createElement('div');a.bEl.className='bubble';a.bEl.hidden=true;overlay.appendChild(a.bEl);a.bKey='';
     const card=document.createElement('button');card.type='button';card.className='card';card.setAttribute('aria-pressed','false');
@@ -750,7 +760,7 @@ function build(key){
     return a;
   });
   if(follow){const id=follow.id;follow=null;setFollow(agents.find(a=>a.id===id));}
-  log(null,'you','Prompt 1 · task brief',d.task);
+  if(key!=='live')log(null,'you','Prompt 1 · task brief',d.task);
 }
 if(renderer){
   Object.values(ST).forEach(s=>addLabel(s.label,new T.Vector3(s.lx,s.ly,s.lz)));
@@ -844,22 +854,25 @@ function finish(a){
 }
 function update(a,dt){
   if(a.path.length){
-    if(a.lapping&&!a.homing&&a.step&&a.step.do==='wait'&&sig.has(a.step.for)){a.path=homePath(a);a.homing=true;}
+    if(a.lapping&&!a.homing&&a.step&&a.step.do==='wait'&&got(a.step)){a.path=homePath(a);a.homing=true;}
     const p=a.path[0],dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,dz),st=SPEED*dt;
     if(d>0.001)a.moveYaw=Math.atan2(dx,dz);
     if(d<=st){a.x=p.x;a.z=p.z;a.path.shift();}else{a.x+=dx/d*st;a.z+=dz/d*st;}
     return;
   }
+  if(a.liveAsk){a.state='needs';return;}
+  if(live&&!a.step&&a.i>=a.q.length){if(near(a,'desk')){if(a.state==='walking'){a.state='idle';a.activity='At desk';}a.idle=0;}else if(!pit||pit.ph==='over'){a.idle+=dt;if(a.idle>1.5){a.idle=0;walkTo(a,spot(a,'desk'));a.state='walking';a.activity='Back to the desk';}}return;}
   if(!a.step){next(a);return;}
   const s=a.step;
   if(s.do==='wait'){
-    if(sig.has(s.for)){if(a.lapping&&!near(a,'desk')){a.path=homePath(a);a.homing=true;return;}a.lapping=false;a.homing=false;finish(a);}
+    if(got(s)){if(a.lapping&&!near(a,'desk')){a.path=homePath(a);a.homing=true;return;}a.lapping=false;a.homing=false;finish(a);}
     else if(near(a,'desk')||a.lapping){a.path=lapPath(a);a.lapping=true;a.activity='Waiting on '+s.label+' · walking around the car';}
   }
   else if(s.do==='ask'){
     if(a.answer){const yes=a.answer==='yes';log(a,'you','Prompt 2 · '+(yes?(s.yesLabel||'Approved'):(s.noLabel||'Denied')),s.text+(a.auto?' (auto-answered in demo)':''));a.answer=null;a.auto=false;closeAsk();finish(a);a.q.splice(a.i,0,{do:'say',text:yes?s.yes:s.no,dur:2400});}
   }else{
     a.t+=dt;
+    if(s.live){if(s.plan&&planLines<4&&a.t>=0.3){planLines=Math.min(4,planLines+1);drawBoard(planLines);s.plan=false;}if(a.t>=s.min&&(s.post||a.t>600))finish(a);return;}
     if(s.plan){const n=Math.min(4,Math.floor(a.t/(s.dur/1000)*4.999));if(n>planLines){planLines=n;drawBoard(n);}}
     if(a.t>=s.dur/1000)finish(a);
   }
@@ -868,8 +881,9 @@ function update(a,dt){
 /* ================= approval ================= */
 const askEl=document.getElementById('ask');
 function openAsk(a,s){pending=a;askLeft=12;askEl.hidden=false;const w=document.getElementById('askWho');w.textContent=a.name;w.style.color=a.shirt;document.getElementById('askText').textContent=s.text;
-  document.getElementById('askKind').textContent=s.kind==='clarify'?'has a question (prompt 2)':'needs your approval (prompt 2)';
-  document.getElementById('yes').textContent=s.yesLabel||'Approve';document.getElementById('no').textContent=s.noLabel||'Deny';}
+  document.getElementById('askKind').textContent=(s.kind==='clarify'?'has a question':'needs your approval')+(s.live?' in Claude Code':' (prompt 2)');
+  document.getElementById('yes').textContent=s.yesLabel||'Approve';document.getElementById('no').textContent=s.noLabel||'Deny';
+  askEl.querySelector('.btns').style.display=s.live?'none':'';}
 function closeAsk(){pending=null;askEl.hidden=true;}
 document.getElementById('yes').onclick=()=>{if(pending)pending.answer='yes';};
 document.getElementById('no').onclick=()=>{if(pending)pending.answer='no';};
@@ -993,7 +1007,7 @@ function syncDom(){
     if(ck!==a.cKey){a.cKey=ck;a.chipEl.className='chip '+a.state;a.chipEl.textContent=CHIP[a.state]||a.state;a.actEl.textContent=a.activity+(a.tools?'  ·  '+a.tools+' tool'+(a.tools>1?'s':''):'');a.actEl.title=a.activity;}
   });
   lapDom();
-  if(pending)document.getElementById('askCount').textContent=playing?'Demo auto-approves in '+Math.ceil(askLeft)+'s':'Paused';
+  if(pending)document.getElementById('askCount').textContent=live?'Answer it in Claude Code. This card closes when the agent carries on.':playing?'Demo auto-approves in '+Math.ceil(askLeft)+'s':'Paused';
 }
 
 function resize(){
@@ -1008,10 +1022,12 @@ function frame(ts){
   const dt=Math.min(.05,last?(ts-last)/1000:0);last=ts;
   const sd=playing?dt*speed:0;
   if(playing){
-    clock+=sd;agents.forEach(a=>update(a,sd));
+    clock+=sd;agents.forEach(a=>update(a,sd*boost(a)));
+    if(live&&liveBuf.length&&(!pit||pit.ph==='over')){const b=liveBuf;liveBuf=[];b.forEach(onLive);}
     if(!finished)agents.forEach(a=>{const k=TMAP[a.state]||(a.path.length?'walk':null);if(k)a.tm[k]+=sd;});
-    if(pending){askLeft-=dt;if(askLeft<=0){pending.auto=true;pending.answer='yes';}}
-    if(!finished&&agents.every(a=>a.i>=a.q.length&&!a.step&&!a.path.length)){finished=true;const f=document.getElementById('finished');f.textContent='Finished in '+mmss(clock)+' of simulated time';f.hidden=false;if(renderer&&carObj)startPit();}
+    if(pending&&!live){askLeft-=dt;if(askLeft<=0){pending.auto=true;pending.answer='yes';}}
+    if(live&&liveStop&&!finished&&agents.every(a=>a.i>=a.q.length&&!a.step&&!a.path.length&&!a.liveAsk)){finished=true;const f=document.getElementById('finished');f.textContent='Turn finished in '+mmss(clock-turnAt)+(liveTools?' · '+liveTools+' tool call'+(liveTools>1?'s':''):'');f.hidden=false;if(renderer&&carObj&&liveTools>=3)startPit();}
+    if(!live&&!finished&&agents.every(a=>a.i>=a.q.length&&!a.step&&!a.path.length)){finished=true;const f=document.getElementById('finished');f.textContent='Finished in '+mmss(clock)+' of simulated time';f.hidden=false;if(renderer&&carObj)startPit();}
     pitTick(sd);
   }
   if(renderer){
@@ -1027,6 +1043,104 @@ function frame(ts){
   syncDom();requestAnimationFrame(frame);
 }
 
+
+/* ================= live feed from Claude Code hooks ================= */
+let live=false,es=null,liveSid=null,liveBuf=[],liveStop=false,liveTools=0,turnAt=0,liveMap={},liveDesc={},liveN=0,lastPre=null;
+const modeEl=document.getElementById('mode'),liveBtn=document.getElementById('liveBtn'),MODE0=modeEl.textContent;
+const STN=t=>/^(TodoWrite|TaskCreate|TaskUpdate|TaskList|Skill|EnterPlanMode|ExitPlanMode)$/.test(t)?'plan':/^(Read|Grep|Glob|LS|NotebookRead)$/.test(t)?'files':(/^(WebSearch|WebFetch)$/.test(t)||t.startsWith('mcp__'))?'web':/^(Bash|BashOutput|KillShell|KillBash|Monitor)$/.test(t)?'term':'desk';
+const VERB={plan:'Updating the plan',files:'Reading files',web:'Checking outside sources',term:'Running a command',desk:'Writing'};
+const openOf=a=>[a.step,...a.q.slice(a.i)].filter(Boolean);
+function who(ev){
+  if(!ev.agent_id&&!ev.agent_type)return agents[0];
+  let a=(ev.agent_id&&liveMap[ev.agent_id])||(ev.agent_type&&liveMap['t:'+ev.agent_type]);
+  if(!a){const t=(ev.agent_type||'').toLowerCase();
+    a=/research|explor|find|search/.test(t)?agents[1]:/build|writ|code|implement|edit/.test(t)?agents[2]:/check|review|test|verif|audit/.test(t)?agents[3]:
+      agents.slice(1).reduce((m,x)=>(x.q.length-x.i)<(m.q.length-m.i)?x:m);}
+  if(ev.agent_id)liveMap[ev.agent_id]=a;if(ev.agent_type)liveMap['t:'+ev.agent_type]=a;return a;
+}
+const pendingWait=a=>openOf(a).find(s=>s.agentWait&&!got(s));
+function onLive(ev){
+  if(pit&&pit.ph!=='over'){liveBuf.push(ev);return;}
+  if(ev.e==='UserPromptSubmit'||!liveSid)liveSid=ev.sid;
+  if(ev.sid&&ev.sid!==liveSid&&!ev.agent_id)return;
+  const a=who(ev),fast=!!ev.replay;
+  if(ev.e!=='Notification')resolveAsks(ev.e==='UserPromptSubmit'||ev.e==='Stop'?null:a);
+  if(ev.e==='UserPromptSubmit')newTurn(ev);
+  else if(ev.e==='PreToolUse')preTool(a,ev,fast);
+  else if(ev.e==='PostToolUse'||ev.e==='PostToolUseFailure')postTool(a,ev);
+  else if(ev.e==='Notification')notify(a,ev);
+  else if(ev.e==='SubagentStart'){a.q.push({do:'think',at:'desk',text:'Briefed: '+(liveDesc[ev.agent_type]||ev.agent_type||'new job'),dur:fast?300:1600});log(a,'hook','SubagentStart',(ev.agent_type||'agent')+' started');}
+  else if(ev.e==='SubagentStop')a.q.push({do:'done',at:'desk',text:ev.last||'Job done.',dur:fast?300:2600});
+  else if(ev.e==='Stop'){closeOpen();agents[0].q.push({do:'done',at:'desk',text:ev.last||'Turn complete.',dur:fast?300:2600});liveStop=true;}
+}
+function newTurn(ev){
+  closeOpen();agents.forEach(a=>{a.q.splice(a.i);});lastPre=null;document.getElementById('task').textContent=ev.prompt||'(your prompt)';
+  finished=false;liveStop=false;liveTools=0;turnAt=clock;document.getElementById('finished').hidden=true;
+  agents.forEach(a=>{TK.forEach(k=>a.tm[k]=0);});planLines=0;drawBoard(0);
+  log(null,'you','Prompt',ev.prompt||'');
+  agents[0].q.push({do:'think',at:'desk',text:'Reading your prompt',dur:ev.replay?300:1400});
+}
+function closeOpen(){agents.forEach(a=>openOf(a).forEach(s=>{if(s.live&&!s.post)s.post=true;if(s.agentWait)s.for.forEach(f=>sig.add(f));}));}
+function preTool(a,ev,fast){
+  liveTools++;const t=ev.tool||'Tool',id=ev.tool_use_id||('n'+(++liveN));
+  if(t==='AskUserQuestion'){notify(a,{msg:ev.arg||'Claude has a question for you',notification_type:'question'});return;}
+  if(t==='Agent'||t==='Task'){
+    const sub=ev.sub||'agent';liveDesc[sub]=ev.desc||ev.arg;const mate=who({agent_type:sub}),w=pendingWait(a);
+    if(w){w.for.push('post-'+id);if(!w.label.includes(mate.name))w.label+=' and '+mate.name;a.tools++;log(a,'hook','PreToolUse','Agent  '+(ev.arg||sub));}
+    else{a.q.push({do:'tool',at:'desk',tool:'Agent',arg:ev.arg||sub,text:'Briefing '+mate.name,res:mate.name+' started',dur:fast?300:1500});
+      a.q.push({do:'wait',for:['post-'+id],label:mate.name,agentWait:true});}
+    return;}
+  const w=pendingWait(a);if(w)w.for.forEach(f=>sig.add(f));
+  const at=STN(t);
+  const s={do:'tool',at,tool:t,arg:ev.arg||'',text:VERB[at],res:'done',live:true,id,post:false,min:fast?0.3:1.3,dur:1300,plan:t==='TodoWrite'};a.q.push(s);lastPre={a,s};
+}
+function postTool(a,ev){
+  const id=ev.tool_use_id;if(id)sig.add('post-'+id);
+  let s=null;if(id)for(const x of agents){s=openOf(x).find(z=>z.live&&!z.post&&z.id===id);if(s)break;}
+  if(!s)s=openOf(a).find(z=>z.live&&!z.post&&z.tool===ev.tool);
+  if(s){s.post=true;s.res=ev.res||'done';}
+}
+function notify(a,ev){
+  const t=ev.notification_type||'',m=ev.msg||'';
+  const isAsk=/permission|elicitation|question/.test(t)||(!t&&/permission|approv|needs your|wants to/i.test(m));
+  if(!isAsk){log(a,'hook','Notification',m||t||'Notification');return;}
+  // A permission prompt belongs to whoever made the latest tool call that has not finished yet.
+  let tgt=a;if(!ev.agent_id&&t!=='question'&&lastPre&&!lastPre.s.post)tgt=lastPre.a;
+  const text=m||'Claude Code needs your approval';
+  if(tgt.liveAsk){tgt.liveAsk.text=text;document.getElementById('askText').textContent=text;return;}
+  log(tgt,'hook','Notification',text);
+  tgt.liveAsk={text};tgt.lapping=false;tgt.homing=false;
+  walkTo(tgt,spot(tgt,'you'));tgt.state='needs';tgt.bubble={k:'ask',t:'Needs you!'};tgt.activity=text;
+  openAsk(tgt,{text,kind:/elicitation|question/.test(t)?'clarify':'',live:true});
+}
+function resolveAsks(only){
+  agents.forEach(a=>{if(!a.liveAsk||(only&&only!==a))return;
+    log(null,'you','Answered in Claude Code',a.liveAsk.text);a.liveAsk=null;if(pending===a)closeAsk();
+    const s=a.step;a.bubble=null;a.state='idle';a.activity='Back to work';
+    if(s&&s.do==='tool'){a.state='tool';a.bubble={k:'tool',t:s.tool,sub:s.text};a.activity=s.tool+' · '+s.arg;walkTo(a,spot(a,s.at||'desk'));}
+    else if(s&&s.do==='wait'){a.state='waiting';a.activity='Waiting on '+s.label;walkTo(a,spot(a,'desk'));}
+    else walkTo(a,spot(a,'desk'));});
+}
+const boost=a=>live?Math.min(5,1+Math.max(0,a.q.length-a.i-1)*0.6):1;
+function liveUrl(){const p=new URLSearchParams(location.search).get('live');if(p)return p.replace(/\/+$/,'').replace(/\/events$/,'')+'/events';
+  return liveAuto()?'/events':'http://localhost:8787/events';}
+function liveAuto(){return new URLSearchParams(location.search).has('live')||(location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname));}
+function goLive(){
+  live=true;speed=1;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.speed==='1'));
+  build('live');setPlaying(true);document.body.classList.add('is-live');liveBtn.textContent='Exit live';liveBtn.setAttribute('aria-pressed','true');
+  modeEl.textContent='Live · connecting to Claude Code on this computer…';modeEl.className='eyebrow';
+  try{es=new EventSource(liveUrl());}catch(e){es=null;}
+  if(!es){modeEl.textContent='Live · this browser cannot open the feed';modeEl.className='eyebrow live-off';return;}
+  es.onopen=()=>{modeEl.textContent='Live · connected to Claude Code hooks on this computer';modeEl.className='eyebrow live-on';};
+  es.onerror=()=>{modeEl.textContent='Live · relay not reachable. Run python3 agent-team/live/relay.py, retrying…';modeEl.className='eyebrow live-off';};
+  es.onmessage=m=>{let ev;try{ev=JSON.parse(m.data);}catch(e){return;}if(ev&&ev.e)onLive(ev);};
+}
+function stopLive(){
+  if(es)es.close();es=null;live=false;document.body.classList.remove('is-live');liveBtn.textContent='● Live';liveBtn.setAttribute('aria-pressed','false');
+  modeEl.textContent=MODE0;modeEl.className='eyebrow';build(document.getElementById('demo').value);setPlaying(true);
+}
+liveBtn.onclick=()=>live?stopLive():goLive();
+
 /* ================= controls ================= */
 const playBtn=document.getElementById('play');
 function setPlaying(v){playing=v;playBtn.textContent=v?'Pause':'Play';}
@@ -1035,7 +1149,7 @@ document.getElementById('restart').onclick=()=>{build(document.getElementById('d
 document.getElementById('demo').onchange=e=>{build(e.target.value);setPlaying(true);};
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
 
-build('laptop');
+if(liveAuto())goLive();else build('laptop');
 if(reduce)setPlaying(false);
 requestAnimationFrame(frame);
 })();

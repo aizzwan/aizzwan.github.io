@@ -1,5 +1,5 @@
 // Offline cache for Agent Racing HQ. Bump VERSION when any file changes.
-const VERSION = 'agent-hq-v1';
+const VERSION = 'agent-hq-v2';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'vendor/three.min.js', 'vendor/OrbitControls.js', 'vendor/RoomEnvironment.js',
@@ -13,6 +13,9 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const u = new URL(e.request.url);
+  // Never touch the live feed or the local relay's API.
+  if (u.pathname.endsWith('/events') || u.pathname.endsWith('/health') || e.request.headers.get('accept') === 'text/event-stream') return;
   // Network first for the page so updates arrive; cache first for everything else.
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); return r; }).catch(() => caches.match('index.html')));
