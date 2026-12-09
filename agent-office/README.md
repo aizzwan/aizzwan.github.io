@@ -1,6 +1,8 @@
 # Agent Racing HQ
 
-A scripted demo of four AI agents (Lead, Researcher, Builder, Checker) working one task in a 3D F1 team garage. It installs as an app from the browser.
+Four AI agents (Lead, Researcher, Builder, Checker) working one task in a 3D F1 team garage. It runs a scripted demo by default and installs as an app from the browser.
+
+**Live mode:** press ● Live, or open the page from the relay at http://localhost:8787, and real Claude Code hook events drive the team. Setup: `agent-team/live/README.md` on the `claude/ai-agent-animated-character-a90qkq` branch.
 
 - `index.html`: the app (three.js r147, bundled in `vendor/`, MIT licence)
 - `manifest.webmanifest`, `icons/`: app name and home-screen icon
