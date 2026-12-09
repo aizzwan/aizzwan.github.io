@@ -74,6 +74,10 @@ WhatsApp Business API needs a Meta business account, a separate phone number, ap
 message templates and per-message fees, and you would build the bridge yourself. Unofficial
 WhatsApp libraries break WhatsApp's terms and can get your number banned.
 
+## Watch the team live in 3D
+
+`agent-team/live/` connects this team to Agent Racing HQ. Run `python3 agent-team/live/relay.py` on the computer where Claude Code runs, then open http://localhost:8787. Each tool call, handoff, permission prompt and finish shows up as movement in the garage. See [live/README.md](live/README.md).
+
 ## Improving the team over time
 
 - Change one or two rules at a time, so you can tell what helped.
