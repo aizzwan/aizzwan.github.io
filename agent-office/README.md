@@ -1,4 +1,4 @@
-# Agent Racing HQ
+# AIZ Intelligence (Agent Racing HQ)
 
 Four AI agents (Lead, Researcher, Builder, Checker) working one task in a 3D F1 team garage. It runs a scripted demo by default and installs as an app from the browser.
 
@@ -9,3 +9,5 @@ Four AI agents (Lead, Researcher, Builder, Checker) working one task in a 3D F1 
 - `sw.js`: offline cache. Change `VERSION` whenever you edit a file so installed copies update.
 
 Served by GitHub Pages at `/agent-office/`. Open it on the phone, then use Add to Home Screen (iPhone: Safari Share menu; Android: Chrome menu, Install app).
+
+**Team chat ↗** opens your private AIZ Intelligence chat on claude.ai. The first tap asks for the chat link and saves it on that device only (nothing is stored on this website). To change it later, hold Alt (Option) while clicking, or clear the site data.

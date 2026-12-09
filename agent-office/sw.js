@@ -1,5 +1,5 @@
 // Offline cache for Agent Racing HQ. Bump VERSION when any file changes.
-const VERSION = 'agent-hq-v2';
+const VERSION = 'agent-hq-v3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'vendor/three.min.js', 'vendor/OrbitControls.js', 'vendor/RoomEnvironment.js',

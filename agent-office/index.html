@@ -10,9 +10,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Agent HQ">
+<meta name="apple-mobile-web-app-title" content="AIZ">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Agent Racing HQ</title>
+<title>AIZ Intelligence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,600;0,700;1,700;1,900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -166,7 +166,7 @@ pre{margin:12px 0 0;background:#110f17;border:1px solid var(--line);border-radiu
   <div class="head">
     <div>
       <p class="eyebrow" id="mode">Demo · scripted replay, no live agent connected</p>
-      <h1>Agent Racing HQ</h1>
+      <h1>AIZ Intelligence</h1>
       <p class="lede">Four AI agents share one task in a 3D F1 team garage, with the show car turning in the middle. Each walks to the tool it is using, laps the car while it waits on a teammate, and stops at race control when it needs your go-ahead. When the task is done, the crew runs a pit stop.</p>
     </div>
     <div class="controls">
@@ -178,6 +178,7 @@ pre{margin:12px 0 0;background:#110f17;border:1px solid var(--line);border-radiu
       <button id="play" class="primary" type="button">Pause</button>
       <button id="restart" type="button">Restart</button>
       <button id="liveBtn" type="button" aria-pressed="false" title="Drive the team from Claude Code running on this computer">● Live</button>
+      <button id="chatBtn" type="button" title="Open your private AIZ Intelligence team chat on claude.ai">Team chat ↗</button>
       <div class="seg" role="group" aria-label="Speed">
         <button type="button" data-speed="1" aria-pressed="true">1×</button>
         <button type="button" data-speed="2" aria-pressed="false">2×</button>
@@ -1156,6 +1157,10 @@ requestAnimationFrame(frame);
 </script>
 
 <script>
+(function(){var b=document.getElementById('chatBtn'),K='aiz-chat-link';if(!b)return;
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+function set(u){try{localStorage.setItem(K,u)}catch(e){}}
+b.onclick=function(e){var u=get();if(!u||e.altKey){u=prompt('Paste the link to your AIZ Intelligence team chat. It starts with https://claude.ai/ and is saved on this device only.',u||'');if(!u)return;u=u.trim();if(!/^https:\/\/claude\.ai\//.test(u)){alert('The link must start with https://claude.ai/');return;}set(u);}window.open(u,'_blank','noopener');};})();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 </script>
 </body>
